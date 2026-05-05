@@ -1,0 +1,81 @@
+# Example ontology declaration.
+#
+# Sections:
+#   terms             - business glossary terms (with optional hierarchy)
+#   assignment_rules  - how terms get attached to physical assets
+#   classification_rules - how PII/PCI/etc tags get attached
+#
+# This file is the input to enrich_with_ontology(). Keep it under source
+# control - it IS your ontology definition.
+
+terms:
+  - name: "Customer"
+    definition: "Any individual or business entity that has an account or has placed an order."
+    domain: "Sales"
+    broader: null
+
+  - name: "Retail Customer"
+    definition: "Customer who buys for personal use (B2C)."
+    domain: "Sales"
+    broader: "Customer"
+
+  - name: "Enterprise Customer"
+    definition: "Customer who buys for organizational use (B2B)."
+    domain: "Sales"
+    broader: "Customer"
+
+  - name: "Sales Transaction"
+    definition: "A single completed sale event with monetary value."
+    domain: "Sales"
+    broader: null
+
+  - name: "Net Revenue"
+    definition: "Gross revenue less returns, discounts, and refunds."
+    domain: "Finance"
+    broader: null
+
+  - name: "Customer PII"
+    definition: "Personally identifiable information about a customer."
+    domain: "Compliance"
+    broader: "Customer"
+
+assignment_rules:
+  # Anything whose name contains 'customer' (case insensitive) gets the
+  # Customer term. Refine to "retail_customer" / "enterprise_customer"
+  # below for the more specific terms.
+  - term: "Customer"
+    match_any:
+      - type_name: ["azure_sql_db_table", "databricks_table"]
+        name_regex: "(?i).*customer.*"
+      - id_regex: ".*/customers?/.*"
+
+  - term: "Retail Customer"
+    match_any:
+      - type_name: ["azure_sql_db_table", "databricks_table"]
+        name_regex: "(?i).*retail_customer.*"
+
+  - term: "Sales Transaction"
+    match_any:
+      - type_name: ["azure_sql_db_table", "databricks_table"]
+        name_regex: "(?i)(fact_)?sales|orders?|transactions?"
+
+  - term: "Net Revenue"
+    match_any:
+      - name_regex: "(?i).*revenue.*"
+
+classification_rules:
+  - classification: "PII"
+    match_any:
+      # Tables in 'customer' or 'people' domains
+      - id_regex: ".*/(customer|people|person|user)s?/.*"
+      # Anything with 'email', 'ssn', 'phone' in the name (column-level
+      # would be more precise; this is the table-level approximation)
+      - name_regex: "(?i).*(email|ssn|phone|dob|date_of_birth).*"
+
+  - classification: "Financial"
+    match_any:
+      - name_regex: "(?i).*(revenue|invoice|payment|refund).*"
+
+  - classification: "GDPR_RESTRICTED"
+    match_any:
+      - id_regex: ".*/eu_(customer|person)s?/.*"
